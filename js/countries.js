@@ -81,12 +81,12 @@ export const coordsOf = (code) => {
 /** 代碼 → countries-110m.json 的國界 id（ISO 數字代碼）；查不到為 null */
 export const isoNumericOf = (code) => COUNTRIES[code]?.[2] ?? null;
 
-const regionNames = new Intl.DisplayNames(['zh-TW'], { type: 'region' });
+const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
-// 瀏覽器內建名稱太長的地區，改用簡稱（例如 HK 內建是「中國香港特別行政區」）
-const SHORT_NAMES = { HK: '香港', MO: '澳門' };
+// 瀏覽器內建名稱太長的地區，改用簡稱（例如 HK 內建是「Hong Kong SAR China」）
+const SHORT_NAMES = { HK: 'Hong Kong', MO: 'Macao' };
 
-/** 代碼 → 繁體中文國名（瀏覽器內建），例如 TH → 泰國；查不到就回傳代碼本身 */
+/** 代碼 → 英文國名（瀏覽器內建），例如 TH → Thailand；查不到就回傳代碼本身 */
 export function countryName(code) {
   try {
     return SHORT_NAMES[code] ?? regionNames.of(code) ?? code;

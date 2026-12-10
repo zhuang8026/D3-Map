@@ -31,8 +31,8 @@ export function bindPlayback(flows) {
     if (text === lastText) return;
     lastText = text;
     toggle.textContent = p.playing ? '❚❚' : '▶';
-    toggle.setAttribute('aria-label', p.playing ? '暫停' : '播放');
+    toggle.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
     clock.textContent = formatClock(p.clock);
-    count.textContent = `已攔截 ${p.count.toLocaleString()} / ${flows.total.toLocaleString()}`;
+    count.textContent = `Blocked ${p.count.toLocaleString('en-US')} / ${flows.total.toLocaleString('en-US')}`;
   });
 }

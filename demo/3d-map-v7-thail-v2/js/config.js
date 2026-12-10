@@ -16,17 +16,17 @@ export const INITIAL_VIEW = {
 // ---------- 流量流星動畫 ----------
 
 // SkyCloud 節點（流量的目的地）由資料自動產生：traffic.json 中出現的每個 source_node_country 都是一個節點。
-//   - 預設：座標用 countries.js 的國家座標，名稱為「SkyCloud + 國名」（例如 SkyCloud 法國）
+//   - 預設：座標用 countries.js 的國家座標，名稱為「SkyCloud + 英文國名」（例如 SkyCloud France）
 //   - 下表有寫的節點優先使用下表的城市名稱與座標；沒出現在資料中的節點不會顯示
 // 經度一律寫原始值（-180 ~ 180），不需要手動 +360，flows.js 會依畫面中心自動換到正確的世界副本。
 // 來源國座標見 countries.js（全世界國家），API 出現新國家或新節點都不需要改程式。
 export const NODE_OVERRIDES = {
-  TW: { name: 'SkyCloud 台北', coordinates: [121.5654, 25.033] },
-  HK: { name: 'SkyCloud 香港', coordinates: [114.1694, 22.3193] },
-  JP: { name: 'SkyCloud 東京', coordinates: [139.6917, 35.6895] },
-  SG: { name: 'SkyCloud 新加坡', coordinates: [103.8198, 1.3521] },
-  TH: { name: 'SkyCloud 曼谷', coordinates: [100.5018, 13.7563] },
-  US: { name: 'SkyCloud 洛杉磯', coordinates: [-118.2437, 34.0522] },
+  TW: { name: 'SkyCloud Taipei', coordinates: [121.5654, 25.033] },
+  HK: { name: 'SkyCloud Hong Kong', coordinates: [114.1694, 22.3193] },
+  JP: { name: 'SkyCloud Tokyo', coordinates: [139.6917, 35.6895] },
+  SG: { name: 'SkyCloud Singapore', coordinates: [103.8198, 1.3521] },
+  TH: { name: 'SkyCloud Bangkok', coordinates: [100.5018, 13.7563] },
+  US: { name: 'SkyCloud Los Angeles', coordinates: [-118.2437, 34.0522] },
 };
 
 /** 畫面中心經度（INITIAL_VIEW.bounds 的經度中點），用來決定接縫經線 = 中心 − 180 */
@@ -90,7 +90,7 @@ export const BASE_STYLE = {
       'source-layer': 'place',
       filter: ['==', ['get', 'class'], 'country'],
       layout: {
-        'text-field': ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name:zh'], ['get', 'name']],
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
         'text-size': 12,
       },
@@ -108,7 +108,7 @@ export const BASE_STYLE = {
       'source-layer': 'place',
       filter: ['all', ['==', ['get', 'class'], 'city'], ['<=', ['get', 'rank'], 2]],
       layout: {
-        'text-field': ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name:zh'], ['get', 'name']],
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
         'text-size': 11,
       },
@@ -126,7 +126,7 @@ export const BASE_STYLE = {
       minzoom: 6,
       filter: ['all', ['==', ['get', 'class'], 'city'], ['>', ['get', 'rank'], 2], ['<=', ['get', 'rank'], 8]],
       layout: {
-        'text-field': ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name:zh'], ['get', 'name']],
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
         'text-font': ['Noto Sans Regular'],
         'text-size': 10,
       },

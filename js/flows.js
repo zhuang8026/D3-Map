@@ -70,8 +70,8 @@ function normalizeEvents(records, nodes) {
       layer: r.block_layer === 'L4' ? 'L4' : 'L7',
     });
   }
-  if (missing.size) console.warn('[flows] 找不到座標，已略過這些國家的流量：', [...missing]);
-  if (noCountry) console.info(`[flows] ${noCountry} 筆紀錄沒有來源國（country_code 為空），已略過`);
+  if (missing.size) console.warn('[flows] No coordinates found; skipped traffic for these countries:', [...missing]);
+  if (noCountry) console.info(`[flows] Skipped ${noCountry} records with no source country (empty country_code)`);
   return events.sort((a, b) => a.time - b.time);
 }
 

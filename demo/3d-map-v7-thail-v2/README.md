@@ -29,7 +29,7 @@ css/style.css
 js/
   main.js        入口：載入資料、建立流量圖層
   config.js      初始畫面、節點覆寫表（NODE_OVERRIDES）、流星參數（FLOW）、底圖
-  countries.js   全世界國家的代表座標與 ISO 數字代碼、繁中國名（固定參考資料）
+  countries.js   全世界國家的代表座標與 ISO 數字代碼、英文國名（固定參考資料）
   flows.js       流星動畫：排程、航線、來源國亮起、節點光圈
   playback.js    左下角播放控制列（播放 / 暫停、倍速、L7 / L4 勾選）
   geo.js         大圓航線、經度換算（wrapLng）、流星航線（flowPath）、折線切段
@@ -52,7 +52,7 @@ data/
 
 ## 節點與座標的規則
 
-- 節點：資料中出現的每個 `source_node_country`。`config.js` 的 `NODE_OVERRIDES` 有寫的，用它的城市名稱與座標（例如 TH → SkyCloud 曼谷）；沒寫的用國家座標，名稱為「SkyCloud + 國名」（例如 FR → SkyCloud 法國）。國名來自瀏覽器內建的 `Intl.DisplayNames`。
+- 節點：資料中出現的每個 `source_node_country`。`config.js` 的 `NODE_OVERRIDES` 有寫的，用它的城市名稱與座標（例如 TH → SkyCloud Bangkok）；沒寫的用國家座標，名稱為「SkyCloud + 英文國名」（例如 FR → SkyCloud France）。國名來自瀏覽器內建的 `Intl.DisplayNames`（英文）。
 - 來源國起點：攻擊來源只精確到國家。來源國本身有 SkyCloud 節點時，起點放在節點城市（例如美國 → 洛杉磯、泰國 → 曼谷），同一國只會出現一個點；沒有節點的國家用 `countries.js` 的國家座標。
 - 新增節點：不需要改程式；想顯示城市名稱與精確位置時，在 `NODE_OVERRIDES` 加一行即可。
 - 經度：一律寫原始值（-180 ~ 180）。接縫經線 = 畫面中心經度 − 180，所有點都換算到畫面中心左右各 180° 內（例如洛杉磯 -118.24 → 241.76）。
