@@ -1,8 +1,9 @@
 // 流量流星動畫：依 traffic.json 的時間戳排隊播放「來源國 → SkyCloud 節點」的流星
 // 移植自 demo/index.html（D3 版），改用 MapLibre 圖層繪製
 
-import { FLOW, SKYCLOUD_NODES, COUNTRY_COORDS } from './config.js';
-import { flowPath, pathKm, slicePath, containsPoint } from './geo.js';
+import { FLOW, NODE_OVERRIDES, VIEW_CENTER_LNG } from './config.js';
+import { coordsOf, isoNumericOf, countryName } from './countries.js';
+import { distanceKm, flowPath, wrapLng, slicePath, fixAntimeridian } from './geo.js';
 
 const LAYERS = Object.keys(FLOW.color); // 'L7' | 'L4'
 const PULSE_DURATION = 1200;
@@ -20,13 +21,45 @@ function rgba(hex, alpha) {
 
 // ---------- 資料整理 ----------
 
+// 接縫經線：畫面中心的背面。所有點都換算到 [SEAM, SEAM + 360)，航線也不跨過這條線
+const SEAM = VIEW_CENTER_LNG - 180;
+const wrap = ([lng, lat]) => [wrapLng(lng, SEAM), lat];
+
+/**
+ * 從資料產生 SkyCloud 節點：每個出現過的 source_node_country 都是一個節點。
+ * NODE_OVERRIDES 有寫的用它的名稱與座標，否則用國家座標與「SkyCloud + 國名」。
+ * @returns {Map<string, { code: string, name: string, coordinates: [number, number] }>}
+ */
+function buildNodes(records) {
+  const nodes = new Map();
+  for (const { source_node_country: code } of records) {
+    if (!code || nodes.has(code)) continue;
+    const override = NODE_OVERRIDES[code];
+    const coordinates = override?.coordinates ?? coordsOf(code);
+    if (!coordinates) continue; // 不認得的代碼，normalizeEvents 會提示
+    nodes.set(code, { code, name: override?.name ?? `SkyCloud ${countryName(code)}`, coordinates: wrap(coordinates) });
+  }
+  return nodes;
+}
+
+/**
+ * 攻擊來源國的起點座標。
+ * 攻擊來源只精確到國家；來源國本身有 SkyCloud 節點時，起點放在節點城市（例如 US → 洛杉磯、TH → 曼谷），
+ * 讓同一國只出現一個點：流星從節點出發，同國事件的光圈也在同一處。沒有節點的國家用國家座標。
+ */
+function sourceCoords(code, nodes) {
+  return nodes.get(code)?.coordinates ?? coordsOf(code);
+}
+
 /** traffic.json 的紀錄 → 依時間排序的事件；查不到座標的國家會被略過 */
-function normalizeEvents(records) {
+function normalizeEvents(records, nodes) {
   const missing = new Set();
   const events = [];
+  let noCountry = 0;
   for (const r of records) {
-    const src = COUNTRY_COORDS[r.country_code];
-    const dst = SKYCLOUD_NODES[r.source_node_country]?.coordinates ?? COUNTRY_COORDS[r.source_node_country];
+    if (!r.country_code) { noCountry += 1; continue; } // API 查不到來源國（country_code 為 null）
+    const src = sourceCoords(r.country_code, nodes);
+    const dst = nodes.get(r.source_node_country);
     if (!src) missing.add(r.country_code);
     if (!dst) missing.add(r.source_node_country);
     if (!src || !dst) continue;
@@ -38,44 +71,39 @@ function normalizeEvents(records) {
     });
   }
   if (missing.size) console.warn('[flows] 找不到座標，已略過這些國家的流量：', [...missing]);
+  if (noCountry) console.info(`[flows] ${noCountry} 筆紀錄沒有來源國（country_code 為空），已略過`);
   return events.sort((a, b) => a.time - b.time);
 }
 
-function createRouteCache() {
+function createRouteCache(nodes) {
   const cache = new Map();
   return (srcCode, dstCode) => {
     const key = `${srcCode}>${dstCode}`;
     if (!cache.has(key)) {
-      const dst = SKYCLOUD_NODES[dstCode]?.coordinates ?? COUNTRY_COORDS[dstCode];
-      const path = flowPath(COUNTRY_COORDS[srcCode], dst, FLOW.seamLng);
-      const km = pathKm(path);
+      const path = flowPath(sourceCoords(srcCode, nodes), nodes.get(dstCode).coordinates, SEAM);
+      const src = path[0];
+      const dst = path[path.length - 1];
+      const km = distanceKm(src, dst);
       const duration = Math.min(FLOW.maxDuration, Math.max(FLOW.minDuration, (km / FLOW.speedKmPerSec) * 1000));
-      // 光圈畫在航線的頭尾，與流星落在同一個經度副本
-      cache.set(key, { key, src: path[0], dst: path.at(-1), path, duration });
+      cache.set(key, { key, src, dst, path, duration });
     }
     return cache.get(key);
   };
 }
 
-// 110m 國界沒有這些國家／地區的多邊形，代表點會落到鄰國（SG → 馬來西亞、HK → 中國），所以不亮國家、只顯示光圈
-const NO_POLYGON = new Set(['SG', 'HK', 'SC']);
-
-/** 來源國代表點落在哪個國家多邊形內；查不到時為 null */
+/**
+ * 國家代碼 → 國界 feature 的索引（feature-state 用的數字 id）；查不到時為 null。
+ * 用 ISO 數字代碼對應 countries-110m.json 的 id，
+ * 110m 國界沒有多邊形的小國／地區（SG、HK、SC 等）自然查不到，只顯示光圈、不亮國家。
+ */
 function createCountryLookup(countries) {
-  const cache = new Map();
-  return (code) => {
-    if (!cache.has(code)) {
-      const point = COUNTRY_COORDS[code];
-      const found = NO_POLYGON.has(code) ? null : countries.features.find((f) => containsPoint(f.geometry, point));
-      cache.set(code, found?.id ?? null);
-    }
-    return cache.get(code);
-  };
+  const indexByIso = new Map(countries.features.map((f, i) => [f.id, i]));
+  return (code) => indexByIso.get(isoNumericOf(code)) ?? null;
 }
 
 // ---------- 圖層 ----------
 
-function addLayers(map, countries, beforeId) {
+function addLayers(map, countries, nodes, beforeId) {
   map.addSource('flow-countries', { type: 'geojson', data: countries });
   map.addSource('flow-meteors', { type: 'geojson', data: empty(), lineMetrics: true });
   map.addSource('flow-pulses', { type: 'geojson', data: empty() });
@@ -83,15 +111,15 @@ function addLayers(map, countries, beforeId) {
     type: 'geojson',
     data: {
       type: 'FeatureCollection',
-      features: Object.entries(SKYCLOUD_NODES).map(([code, node]) => ({
+      features: [...nodes.values()].map((node) => ({
         type: 'Feature',
-        properties: { code, name: node.name },
+        properties: { code: node.code, name: node.name },
         geometry: { type: 'Point', coordinates: node.coordinates },
       })),
     },
   });
 
-  // 來源國亮起：放在海纜底下，透明度由 feature-state 控制
+  // 來源國亮起：畫在底圖之上、流星之下，透明度由 feature-state 控制
   map.addLayer({
     id: 'flow-countries-glow',
     type: 'fill',
@@ -176,16 +204,18 @@ function addLayers(map, countries, beforeId) {
 
 /**
  * 建立流量圖層並開始播放。
- * @param {object} opts.beforeId 來源國亮起要插在哪個圖層之下（讓海纜蓋在上面）
+ * @param {string} [opts.beforeId] 來源國亮起要插在哪個圖層之下；不給就疊在最上層（仍在流星之下）
  * @returns 播放控制器：play / pause / toggle / setRate / setLayerEnabled / subscribe
  */
 export function createFlowLayer(map, { traffic, countries }, { beforeId } = {}) {
+  const countryOf = createCountryLookup(countries); // 要在覆寫 id 之前建立（用原本的 ISO 數字代碼）
   countries.features.forEach((f, i) => { f.id = i; }); // feature-state 需要數字 id
-  addLayers(map, countries, beforeId);
+  countries.features.forEach((f) => fixAntimeridian(f.geometry)); // 俄羅斯、斐濟跨 180° 經線，亮起時會破圖
+  const nodes = buildNodes(traffic);
+  addLayers(map, countries, nodes, beforeId);
 
-  const events = normalizeEvents(traffic);
-  const routeOf = createRouteCache();
-  const countryOf = createCountryLookup(countries);
+  const events = normalizeEvents(traffic, nodes);
+  const routeOf = createRouteCache(nodes);
   const startTime = events[0]?.time ?? 0;
 
   const player = {

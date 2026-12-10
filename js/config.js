@@ -1,70 +1,39 @@
 // 地圖與視覺相關常數
 
 export const INITIAL_VIEW = {
-  // 初始範圍涵蓋歐洲（攻擊來源）到美西（PLCN / SkyCloud 洛杉磯），依視窗大小自動縮放
-  bounds: [[-12, -12], [245, 62]],
+// 初始畫面以泰國（曼谷 100.5°E, 13.76°N）為中心，依視窗大小自動縮放。
+// 範圍以曼谷為中點左右、上下對稱（fitBounds 會讓範圍中點落在畫面正中央），
+// 並涵蓋歐洲（攻擊來源）到美西（SkyCloud 洛杉磯 245°）：
+  // 經度：245 − 100.5 = 144.5 → 西界 100.5 − 144.5 = −44
+  // 緯度：以麥卡托 y 對稱，北界 62° ↔ 南界約 −46°
+// 舊設定（中心約在 116.5°E, 32°N）：bounds: [[-12, -12], [245, 62]]
+  bounds: [[-44, -46], [245, 62]],
   fitBoundsOptions: { padding: 24 },
   minZoom: 1,
   maxZoom: 12,
 };
 
-// 要顯示的路線：台灣 ↔ 香港 / 日本 / 新加坡 / 美國 各一條
-// 只畫這些路線用到的區段；取消註解即可加回其他路線。
-// 若整個陣列為空，則顯示全部海纜。
-export const VISIBLE_ROUTES = [
-  // ---- 台灣 ↔ 香港 ----
-  { cableId: 'apg', from: 'TW', to: 'HK', segments: ['apg-seg-5', 'apg-seg-1.5', 'apg-seg-6'] },
-  // { cableId: 'c2c', from: 'TW', to: 'HK', segments: ['c2c-seg-2b', 'c2c-seg-2a'] },
-  // { cableId: 'c2c', from: 'TW', to: 'HK', segments: ['c2c-seg-2c', 'c2c-seg-2a'] },
-  // { cableId: 'eac1', from: 'TW', to: 'HK', segments: ['eac1-seg-e-Pali-Landing', 'eac1-seg-e', 'eac1-seg-d'] },
-  // { cableId: 'frnal-nacs', from: 'TW', to: 'HK', segments: ['nacs-seg-2', 'nacs-seg-hj-hk'] },
-  // { cableId: 'sjc2', from: 'TW', to: 'HK', segments: ['sjc2-seg-5a', 'sjc2-seg-Unknown-BU4A-BU3', 'sjc2-seg-4'] },
-
-  // ---- 台灣 ↔ 日本 ----
-  { cableId: 'apg', from: 'TW', to: 'JP', segments: ['apg-seg-5', 'apg-seg-1.4', 'apg-seg-1.3', 'apg-seg-1.2', 'apg-seg-2.1', 'apg-seg-2.2'] },
-  // { cableId: 'apcn2', from: 'TW', to: 'JP', segments: ['apcn2-seg-6'] },
-  // { cableId: 'apricot', from: 'TW', to: 'JP', segments: ['apricot-seg-6', 'apricot-id-19'] },
-  // { cableId: 'eac1', from: 'TW', to: 'JP', segments: ['eac1-seg-b-Pali-Landing', 'eac1-seg-b', 'eac1-seg-a'] },
-  // { cableId: 'faster', from: 'TW', to: 'JP', segments: ['faster-seg-5+6', 'faster-seg-3', 'faster-seg-2'] },
-  // { cableId: 'frnal-nacs', from: 'TW', to: 'JP', segments: ['nacs-seg-1', 'nacs-seg-hj-jp'] },
-  // { cableId: 'ncp', from: 'TW', to: 'JP', segments: ['ncp-seg-5', 'ncp-seg-1.4', 'ncp-seg-6'] },
-  // { cableId: 'sjc2', from: 'TW', to: 'JP', segments: ['sjc2-seg-5', 'sjc2-seg-Unknown-BU4-BU7', 'sjc2-seg-Unknown-BU7-Tokyo'] },
-
-  // ---- 台灣 ↔ 新加坡 ----
-  { cableId: 'apg', from: 'TW', to: 'SG', segments: ['apg-seg-5', 'apg-seg-1.5', 'apg-seg-1.6', 'apg-seg-1.7', 'apg-seg-1.8+9', 'apg-seg-9-SG-Landing'] },
-  // { cableId: 'sjc2', from: 'TW', to: 'SG', segments: ['sjc2-seg-5a', 'sjc2-seg-Unknown-BU3-BU1', 'sjc2-seg-Unknown-BU1-SG'] },
-
-  // ---- 台灣 ↔ 美國 ----
-  { cableId: 'plcn', from: 'TW', to: 'US', segments: ['plcn-seg-2', 'plcn-pacific-trunk-west', 'plcn-pacific-trunk-east'] },
-];
-
 // ---------- 流量流星動畫 ----------
 
-// SkyCloud 節點位置（流量的目的地），對應 traffic.json 的 source_node_country
-export const SKYCLOUD_NODES = {
+// SkyCloud 節點（流量的目的地）由資料自動產生：traffic.json 中出現的每個 source_node_country 都是一個節點。
+//   - 預設：座標用 countries.js 的國家座標，名稱為「SkyCloud + 國名」（例如 SkyCloud 法國）
+//   - 下表有寫的節點優先使用下表的城市名稱與座標；沒出現在資料中的節點不會顯示
+// 經度一律寫原始值（-180 ~ 180），不需要手動 +360，flows.js 會依畫面中心自動換到正確的世界副本。
+// 來源國座標見 countries.js（全世界國家），API 出現新國家或新節點都不需要改程式。
+export const NODE_OVERRIDES = {
   TW: { name: 'SkyCloud 台北', coordinates: [121.5654, 25.033] },
   HK: { name: 'SkyCloud 香港', coordinates: [114.1694, 22.3193] },
   JP: { name: 'SkyCloud 東京', coordinates: [139.6917, 35.6895] },
   SG: { name: 'SkyCloud 新加坡', coordinates: [103.8198, 1.3521] },
-  // 經度 +360，與 PLCN 美國端（已用 unwrapLongitudes 展開）落在同一個世界副本
-  US: { name: 'SkyCloud 洛杉磯', coordinates: [-118.2437 + 360, 34.0522] },
+  TH: { name: 'SkyCloud 曼谷', coordinates: [100.5018, 13.7563] },
+  US: { name: 'SkyCloud 洛杉磯', coordinates: [-118.2437, 34.0522] },
 };
 
-// 攻擊來源國的代表座標（國家中心或首都），對應 traffic.json 的 country_code
-// 不在表內的國家會被略過，並在 console 提示
-export const COUNTRY_COORDS = {
-  AU: [133.8, -25.3], BE: [4.35, 50.85], BG: [23.32, 42.7], BR: [-47.9, -15.8],
-  CA: [-106.3, 56.1], CH: [8.23, 46.8], CL: [-70.67, -33.45], CN: [104.2, 35.9],
-  DE: [10.45, 51.17], ES: [-3.7, 40.42], FR: [2.35, 48.86], GB: [-1.5, 52.5],
-  HK: [114.17, 22.32], ID: [113.9, -0.79], IL: [34.85, 31.05], IN: [78.96, 20.6],
-  IT: [12.5, 41.9], JP: [138.25, 36.2], KR: [127.77, 35.9], LT: [23.9, 55.17],
-  NL: [5.29, 52.13], PK: [69.35, 30.38], QA: [51.18, 25.35], SC: [55.45, -4.62],
-  SE: [18.64, 60.13], SG: [103.82, 1.35], TR: [35.24, 38.96], TW: [120.96, 23.7],
-  US: [-98.58, 39.83],
-};
+/** 畫面中心經度（INITIAL_VIEW.bounds 的經度中點），用來決定接縫經線 = 中心 − 180 */
+export const VIEW_CENTER_LNG = (INITIAL_VIEW.bounds[0][0] + INITIAL_VIEW.bounds[1][0]) / 2;
 
 export const FLOW = {
-  playbackRate: 600, // 播放倍速：1 秒 = 資料中的 10 分鐘
+  playbackRate: 60, // 播放倍速：1 秒 = 資料中的 10 分鐘
   rates: [60, 600, 3600],
   loopGap: 2000, // 播完一輪後等多久重播（ms）
   speedKmPerSec: 6000, // 流星飛行速度，不受距離長短影響
@@ -73,41 +42,12 @@ export const FLOW = {
   tail: 0.35, // 尾巴長度（占整條航線的比例）
   fadeDuration: 500, // 抵達後尾巴收回並淡出（ms）
   maxActive: 200, // 同時在飛的流星上限，超過的事件只計數不畫
-  // 接縫經線（大西洋中間，以太平洋為中心的畫面背面）：航線不跨過這條線，
-  // 例如歐洲 → 美西改為往東經亞洲、太平洋，整段留在畫面內
-  seamLng: -30,
   color: {
     L7: '#7df9ff',
     L4: '#ffb347',
   },
   srcCountryColor: '#1998a8', // 來源國亮起
   dstPulseColor: '#817ed4', // 抵達節點的光圈
-};
-
-// 狀態顏色（與 css/style.css 的變數一致）
-export const STATUS_COLOR = {
-  disconnected: '#ff3b3b',
-  partial_disconnected: '#ffa31a',
-};
-
-export const STATUS_LABEL = {
-  normal: '正常',
-  notice: '公告',
-  partial_disconnected: '部分中斷',
-  disconnected: '中斷',
-};
-
-// 設備類型顏色：BMH 登陸站、BU 分歧單元、AC 其他
-export const EQUIPMENT_COLOR = {
-  BMH: '#ffffff',
-  BU: '#c9a7ff',
-  AC: '#7fd3ff',
-};
-
-export const EQUIPMENT_LABEL = {
-  BMH: '登陸站',
-  BU: '分歧單元',
-  AC: '設備',
 };
 
 // 深色底圖：OpenFreeMap（OpenMapTiles schema）

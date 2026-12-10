@@ -48,22 +48,19 @@ export function greatCircle(src, dst, steps = 64) {
   return points;
 }
 
-/** 折線總長（公里） */
-export function pathKm(points) {
-  let km = 0;
-  for (let i = 1; i < points.length; i++) km += distanceKm(points[i - 1], points[i]);
-  return km;
-}
-
-/** 經度換算到 [seam, seam + 360) */
-function wrapLng(lng, seam) {
+/**
+ * 經度換算到 [seam, seam + 360) 這個世界副本。
+ * seam 取「畫面中心經度 − 180」時，點會落在畫面中心左右各 180° 內，
+ * 例如中心 100.5° 時，洛杉磯 -118.24 → 241.76（亞洲右側），不需要手動 +360。
+ */
+export function wrapLng(lng, seam) {
   return ((((lng - seam) % 360) + 360) % 360) + seam;
 }
 
 /**
- * 流星航線：起訖點都換算到 [seam, seam + 360) 這個經度副本，整條線不跨過接縫經線（畫面背面）。
- * 大圓航線不跨接縫時直接用大圓；會跨接縫時（例如歐洲 → 美西走大西洋），
- * 改走另一側，以向北拱起的弧線連接。
+ * 流星航線：起訖點都換算到 [seam, seam + 360)，整條線不跨過接縫經線（畫面中心的背面）。
+ * 大圓航線不跨接縫時直接用大圓；會跨接縫時（例如歐洲 → 美西走北大西洋），
+ * 改走畫面內的另一側，以向北拱起的弧線連接。
  */
 export function flowPath(src, dst, seam, steps = 64) {
   const a = [wrapLng(src[0], seam), src[1]];
@@ -76,6 +73,32 @@ export function flowPath(src, dst, seam, steps = 64) {
     const t = i / steps;
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(Math.PI * t) * bulge];
   });
+}
+
+/**
+ * 修正跨越 180° 經線的國界多邊形（俄羅斯、斐濟）。
+ * 110m 國界中，這些環上相鄰兩點會從 180 直接跳到 -180，MapLibre 會把這條邊畫成橫跨整張地圖的線，
+ * 填色時就出現一條橫越世界的色帶（破圖）。這裡把經度改成連續（-180 → 180），讓環留在同一側。
+ * 跳躍次數為奇數的環（南極洲，沿著 180° 繞地球一圈）本來就是這樣設計的，保持不動。
+ */
+export function fixAntimeridian(geometry) {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates]
+    : geometry.type === 'MultiPolygon' ? geometry.coordinates
+    : [];
+  for (const polygon of polygons) {
+    polygon.forEach((ring, i) => {
+      const jumps = ring.filter((p, j) => j > 0 && Math.abs(p[0] - ring[j - 1][0]) > 180).length;
+      if (jumps === 0 || jumps % 2 === 1) return;
+      let prevLng = ring[0][0];
+      polygon[i] = ring.map(([lng, lat]) => {
+        while (lng - prevLng > 180) lng -= 360;
+        while (lng - prevLng < -180) lng += 360;
+        prevLng = lng;
+        return [lng, lat];
+      });
+    });
+  }
+  return geometry;
 }
 
 /** 取折線上 [from, to]（0..1，依點的索引比例）之間的片段 */
